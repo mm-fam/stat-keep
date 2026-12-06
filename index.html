@@ -47,6 +47,23 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-o
 .meta{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:#b5bbc2}.tm.r .meta{justify-content:flex-end}
 .chip{padding:3px 9px;border-radius:12px;background:rgba(255,255,255,.13);color:#dde1e5;font-size:13px;min-height:28px}
 .chip.hot{background:var(--warn);color:#fff}
+/* home and team pages */
+body[data-view=home] .tabs,body[data-view=team] .tabs{display:none}
+body[data-view=home] .app,body[data-view=team] .app{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.hero h1{margin:6px 0 2px;font:700 clamp(30px,9vw,40px)/1.05 "Barlow Condensed",sans-serif;color:#fff}
+.hero p{margin:0;color:rgba(255,255,255,.75);font-size:15px}
+.rec{font:700 clamp(44px,13vw,60px)/1 "Barlow Condensed",sans-serif;color:var(--glow)}
+.tc{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px 0 0;margin-bottom:10px;overflow:hidden;min-height:96px}
+.tc i{align-self:stretch;background:var(--c)}
+.tc b{display:block;font:700 22px "Barlow Condensed",sans-serif}
+.tc .n{font:700 30px "Barlow Condensed",sans-serif;text-align:right;line-height:1}
+.tc .n small{display:block;font:500 13px Barlow,sans-serif;color:var(--mute)}
+.gr{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line);min-height:64px}
+.gr .dt{font:600 15px/1.1 "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
+.gr .dt b{display:block;font-size:24px;color:var(--ink)}
+.gr .r{font:700 22px "Barlow Condensed",sans-serif;white-space:nowrap;text-align:right}
+.wl{display:inline-block;min-width:24px;text-align:center;border-radius:6px;padding:0 5px;margin-right:6px;font-size:16px;color:#fff;background:var(--mute)}
+.wl.w{background:var(--ball);color:var(--on)}
 /* sections */
 .sec{padding:14px 14px 6px}
 .sh{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
@@ -166,9 +183,12 @@ let S;
 function blank(){const mk=(name,list)=>({id:uid(),name,sport:'basketball',tpg:3,bonus:7,upd:0,players:list.map(n=>{const i=n.indexOf(' ');return{id:uid(),num:'',first:n.slice(0,i),last:n.slice(i+1)}})});
  const a=mk('My team',[]);return{v:2,teams:{[a.id]:a},games:{},cur:null}}
 const teamList=()=>Object.values(S.teams).sort((a,b)=>a.name.localeCompare(b.name));
-const TM=()=>(S.games[S.cur]&&S.teams[S.games[S.cur].tid])||teamList()[0];
+let view='home',teamView=null,teamTab='games';
+try{const n=JSON.parse(localStorage.getItem('sk_nav')||'{}');if(n.view)view=n.view;if(n.teamView)teamView=n.teamView;if(n.teamTab)teamTab=n.teamTab}catch(e){}
+const TM=()=>(view!=='game'&&S.teams[teamView])||(S.games[S.cur]&&S.teams[S.games[S.cur].tid])||teamList()[0];
+function go(v,tid){view=v;if(tid)teamView=tid;scrollTo(0,0);try{localStorage.setItem('sk_nav',JSON.stringify({view,teamView,teamTab}))}catch(e){}render()}
 let rosterTid=null;const RT=()=>S.teams[rosterTid]||TM();
-function newGame(tid){tid=S.teams[tid]?tid:TM().id;const g={id:uid(),tid,opp:'Opponent',date:today(),label:'',half:1,court:[],ev:[],tpg:S.teams[tid].tpg??3,upd:Date.now()};S.games[g.id]=g;S.cur=g.id;dirty('g_'+g.id);if(!S.teams[tid].upd){S.teams[tid].upd=1;dirty('t_'+tid)}return g}
+function newGame(tid){tid=S.teams[tid]?tid:TM().id;const g={id:uid(),tid,opp:'Opponent',date:today(),label:'',half:1,court:[],ev:[],tpg:S.teams[tid].tpg??3,upd:Date.now()};S.games[g.id]=g;S.cur=g.id;dirty('g_'+g.id);return g}
 const G=()=>S.games[S.cur];
 const P=id=>{for(const t of Object.values(S.teams)){const p=t.players.find(p=>p.id===id);if(p)return p}};
 const ini=p=>p?((p.first[0]||'')+(p.last[0]||'')).toUpperCase():'?';
@@ -195,7 +215,7 @@ function gameLines(g){const st=stats(g);return Object.entries(st.by).filter(([id
 async function sync(){if(!API()||!pass||syncing)return;syncing=true;let changed=false;
  try{for(const k of[...dirtySet]){
    if(k.startsWith('t_')){const t=S.teams[k.slice(2)];if(t)await api('saveTeam',{team:t})}
-   else{const g=S.games[k.slice(2)];if(g){if(g.ev.length)await api('saveGame',{game:g,score:[score(g,'us'),score(g,'opp')],lines:gameLines(g)})}else await api('deleteGame',{id:k.slice(2)})}
+   else{const g=S.games[k.slice(2)];if(g){const gt=S.teams[g.tid];if(g.ev.length&&gt&&!gt.upd){gt.upd=1;await api('saveTeam',{team:gt})}if(g.ev.length)await api('saveGame',{game:g,score:[score(g,'us'),score(g,'opp')],lines:gameLines(g)})}else await api('deleteGame',{id:k.slice(2)})}
    dirtySet.delete(k);keepDirty()}
   const st=(await api('state')).state;
   for(const t of st.teams){const lt=S.teams[t.id];if(!lt||(t.upd||0)>(lt.upd||0)){S.teams[t.id]=t;changed=true}}
@@ -334,10 +354,10 @@ function applyColors(){const c=COLORS[TM().color]||COLORS.orange;const st=docume
 function renderBoard(){const g=G();const us=score(g,'us'),op=score(g,'opp');const bon=TM().bonus||7;
  const side=(team,cls)=>{const f=tfouls(g,team);return`<div class="tm ${cls}"><div class="tn">${esc(team==='us'?TM().name:g.opp)}</div>
   <div class="meta"><button class="chip" data-b="tmo-${team}" aria-label="Use a timeout">TO ${tmLeft(g,team)} left</button><span class="chip ${f>=bon?'hot':''}">Fouls ${f}</span></div></div>`};
- $('board').innerHTML=`<div class="btop"><button class="menu" data-b="menu">Games</button><button class="half" data-b="half">${HALF(g.half)} ▾</button><div class="gname">${esc(g.label||g.date)}</div></div>
+ $('board').innerHTML=`<div class="btop"><button class="menu" data-b="back">‹ Team</button><button class="half" data-b="half">${HALF(g.half)} ▾</button><button class="menu" data-b="menu">Details</button></div>
  <div class="teams">${side('us','')}<div class="mid"><span class="sc">${us}</span><span class="dash">–</span><span class="sc">${op}</span></div>${side('opp','r')}</div>`}
 $('board').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b;
- if(k==='menu')menu();else if(k==='half')halfSheet();else if(k.startsWith('tmo-'))useTimeout(k.slice(4))});
+ if(k==='back'){teamTab='games';go('team',TM().id)}else if(k==='home')go('home');else if(k==='menu')menu();else if(k==='half')halfSheet();else if(k.startsWith('tmo-'))useTimeout(k.slice(4))});
 
 function renderTrack(){const g=G();const court=g.court.map(P).filter(Boolean);
  let run={us:0,opp:0};const rows=g.ev.map(e=>{const p=T[e.type][1];if(p)run[e.team]+=p;return{e,s:p?run.us+'–'+run.opp:''}}).reverse();
@@ -410,9 +430,8 @@ function seasonHtml(){const games=Object.values(S.games).filter(g=>g.ev.length&&
  <div class="scroll"><table><thead><tr><th>Player</th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
  <p class="note">A game counts for a player once she is subbed in or credited with a stat.</p>${LEGEND}`}
 
-function renderRoster(){const T0=RT();rosterTid=T0.id;const r=roster(T0);const ts=teamList();
- $('view').innerHTML=`<section class="sec"><div class="sh"><h2>Teams</h2><small>tap to edit</small></div>
- <div class="chips">${ts.map(t=>`<button data-t="${t.id}" class="${t.id===T0.id?'on':''}">${esc(t.name)}</button>`).join('')}<button data-t="new">+ New team</button></div>
+function renderRoster(){if(view==='team')rosterTid=teamView;const T0=RT();rosterTid=T0.id;const r=roster(T0);const ts=teamList();
+ $('view').innerHTML=`${view==='team'?teamChips():''}<section class="sec">
  <div class="fld"><span>Team name</span><input id="tname" value="${esc(T0.name)}" maxlength="40"></div>
  <div class="grp">Team colors</div><div class="chips">${Object.entries(COLORS).map(([k,c])=>`<button data-c="${k}" class="${(T0.color||'orange')===k?'on':''}"><span class="sw" style="background:${c.ball}"></span>${c.l}</button>`).join('')}</div>
  <div class="sh"><h2>Players (${r.length})</h2><small>number, first, last</small></div>
@@ -434,16 +453,22 @@ function pasteRoster(){const T0=RT();let n=0;
   const ex=T0.players.find(p=>p.first.toLowerCase()===first.toLowerCase()&&p.last.toLowerCase()===last.toLowerCase());
   if(ex){if(num)ex.num=num}else T0.players.push({id:uid(),num,first,last});n++}
  teamChanged(T0);renderRoster();toast(n+' player'+(n===1?'':'s')+' added or updated')}
-function render(){applyColors();renderBoard();if(tab==='track')renderTrack();else if(tab==='box')renderBox();else renderRoster();
+function render(){if(view==='team'&&!S.teams[teamView])view='home';if(view==='game'&&!G())view='home';document.body.dataset.view=view;applyColors();
+ if(view==='home'){renderHome();return}if(view==='team'){renderTeam();return}
+ renderBoard();if(tab==='track')renderTrack();else if(tab==='box')renderBox();else renderRoster();
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab))}
 
-$('view').addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-o],[data-e],[data-h],[data-x],[data-r],[data-t],[data-c]');if(!t)return;const d=t.dataset;
+$('view').addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-o],[data-e],[data-h],[data-x],[data-r],[data-t],[data-c],[data-tm],[data-g],[data-tt],[data-nav]');if(!t)return;const d=t.dataset;
+ if(d.tm){teamTab='games';go('team',d.tm);return}
+ if(d.g){S.cur=d.g;save(false);tab='track';boxHalf=0;go('game');return}
+ if(d.tt){teamTab=d.tt;go('team');return}
+ if(d.nav){if(d.nav==='newgame')newGameSheet(teamView);else if(d.nav==='exp')backupExport();else if(d.nav==='imp')backupRestore();return}
  if(d.c){const T0=RT();T0.color=d.c;teamChanged(T0);render();return}
- if(d.t){if(d.t==='new'){const nt={id:uid(),name:'New team',sport:'basketball',players:[],tpg:3,bonus:7,upd:0};S.teams[nt.id]=nt;rosterTid=nt.id;teamChanged(nt);renderRoster();$('tname').select()}
+ if(d.t){if(d.t==='new'){const nt={id:uid(),name:'New team',sport:'basketball',players:[],tpg:3,bonus:7,upd:0};S.teams[nt.id]=nt;rosterTid=nt.id;teamChanged(nt);teamTab='roster';go('team',nt.id);$('tname').select()}
   else if(d.t==='paste')pasteRoster();
   else if(d.t==='del'){const T0=RT();if(Object.values(S.games).some(g=>g.tid===T0.id&&g.ev.length)){toast('This team has games. Delete its games first.');return}
    if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to delete '+T0.name;return}
-   delete S.teams[T0.id];dirty('t_'+T0.id);const other=teamList()[0];for(const g of Object.values(S.games))if(g.tid===T0.id)g.tid=other.id;rosterTid=null;save(false);render()}
+   delete S.teams[T0.id];dirty('t_'+T0.id);const other=teamList()[0];for(const g of Object.values(S.games))if(g.tid===T0.id)g.tid=other.id;rosterTid=null;save(false);go('home')}
   else{rosterTid=d.t;renderRoster()}return}
  if(d.a){if(d.a==='subs')subs(false);else if(d.a==='fix')fixNext();else if(d.a==='undo')undo();else usAct(d.a)}
  else if(d.o)oppAct(d.o);else if(d.e)editEv(d.e);
@@ -464,30 +489,59 @@ function halfSheet(){const g=G();const n=Math.max(4,g.half+1);
  openSheet(`<h3>Which period?</h3><p class="sub">New plays are filed under it</p>${Array.from({length:n},(_,i)=>i+1).map(h=>`<button class="wide ${h===g.half?'pri':''}" data-k="${h}">${HALF(h)}</button>`).join('')}`,
   k=>{g.half=+k;save();closeSheet();render();toast(HALF(g.half))})}
 
-function menu(){const g=G();const list=Object.values(S.games).sort((a,b)=>(b.date+b.upd).localeCompare(a.date+a.upd));
- openSheet(`<h3>Games</h3><p class="sub">${esc(syncText())}</p>
- <div class="fld"><span>Opponent</span><input id="gopp" value="${esc(g.opp)}" maxlength="40"></div>
- <div class="two"><label class="fld"><span>Date</span><input id="gdate" type="date" value="${esc(g.date)}"></label><label class="fld"><span>Note (tournament, gym)</span><input id="glabel" value="${esc(g.label)}" maxlength="40"></label></div>
- <button class="wide pri" data-k="new">Start a new game</button>
- <div class="two"><button class="wide" data-k="exp">Copy backup</button><button class="wide" data-k="imp">Restore backup</button></div>
- <div class="grp">All games</div>${list.map(x=>{const a=score(x,'us'),b=score(x,'opp');return`<div class="gl ${x.id===g.id?'cur':''}"><button data-k="open" data-v="${x.id}" style="text-align:left;min-height:44px"><b>vs ${esc(x.opp)}</b><br><span class="note">${esc((S.teams[x.tid]||{}).name||'')} · ${esc(x.date)}${x.label?' · '+esc(x.label):''}</span></button>
-  <span style="display:flex;align-items:center;gap:6px"><b class="cond" style="font-size:20px">${a}–${b}</b><button class="x" data-k="del" data-v="${x.id}" aria-label="Delete game">×</button></span></div>`}).join('')}`,
- (k,el)=>{if(k==='exp'){const txt=JSON.stringify(S);navigator.clipboard.writeText(txt).then(()=>toast('Backup copied. Paste it in a note or email.'),()=>openSheet('<h3>Backup</h3><p class="sub">Copy all of this text</p><textarea style="width:100%;height:50vh">'+esc(txt)+'</textarea>',()=>{}));return}
-  if(k==='imp'){openSheet('<h3>Restore backup</h3><p class="sub">Paste a backup. Teams and games in it are added; nothing here is deleted.</p><textarea id="impt" style="width:100%;height:40vh;font-size:16px"></textarea><button class="wide pri" data-k="go">Restore</button>',k2=>{if(k2!=='go')return;
+function backupExport(){const txt=JSON.stringify(S);navigator.clipboard.writeText(txt).then(()=>toast('Backup copied. Paste it in a note or email.'),()=>openSheet('<h3>Backup</h3><p class="sub">Copy all of this text</p><textarea style="width:100%;height:50vh">'+esc(txt)+'</textarea>',()=>{}))}
+function backupRestore(){openSheet('<h3>Restore backup</h3><p class="sub">Paste a backup. Teams and games in it are added; nothing here is deleted.</p><textarea id="impt" style="width:100%;height:40vh;font-size:16px"></textarea><button class="wide pri" data-k="go">Restore</button>',k2=>{if(k2!=='go')return;
    try{const o=JSON.parse($('impt').value);const teams=o.teams||(o.team?{x:{...o.team,id:o.team.id||uid()}}:{});let n=0;
     for(const t of Object.values(teams)){if(t&&t.id&&Array.isArray(t.players)){S.teams[t.id]=t;t.upd=t.upd||1;dirty('t_'+t.id)}}
     for(const g of Object.values(o.games||{})){if(g&&g.id&&Array.isArray(g.ev)){if(!g.tid||!S.teams[g.tid])g.tid=Object.values(teams)[0]?.id||TM().id;S.games[g.id]=g;dirty('g_'+g.id);n++}}
-    for(const t of Object.values(S.teams))if(!t.players.length&&t.name==='My team'&&!Object.values(S.games).some(g=>g.tid===t.id)&&Object.keys(S.teams).length>1)delete S.teams[t.id];
-    for(const g of Object.values(S.games))if(!g.ev.length&&!g.court.length&&Object.keys(S.games).length>1)delete S.games[g.id];const r=Object.values(S.games).sort((a,b)=>b.upd-a.upd)[0];if(r)S.cur=r.id;save(false);closeSheet();render();toast('Restored '+n+' game'+(n===1?'':'s'))}catch(e){toast('That does not look like a Stat Keep backup')}});return}
-  if(k==='new'){const ts=teamList();if(ts.length===1){start(ts[0].id);return}
-   openSheet(`<h3>New game for which team?</h3><p class="sub">Pick the roster</p>${ts.map(t=>`<button class="wide" data-k="${t.id}">${esc(t.name)}</button>`).join('')}`,start)}
-  else if(k==='open'){S.cur=el.dataset.v;save(false);closeSheet();boxHalf=0;render()}
-  else if(k==='del'){if(!el.dataset.sure){el.dataset.sure=1;el.textContent='✓';toast('Tap ✓ to delete that game');return}
-   delete S.games[el.dataset.v];dirty('g_'+el.dataset.v);if(!S.games[S.cur]){const r=Object.values(S.games)[0];if(r)S.cur=r.id;else newGame()}save(false);closeSheet();render();menu()}});
+    for(const g of Object.values(S.games))if(!g.ev.length&&!g.court.length&&Object.keys(S.games).length>1)delete S.games[g.id];
+    for(const t of Object.values(S.teams))if(!t.players.length&&t.name==='My team'&&!Object.values(S.games).some(g=>g.tid===t.id)&&Object.keys(S.teams).length>1)delete S.teams[t.id];const r=Object.values(S.games).sort((a,b)=>b.upd-a.upd)[0];if(r)S.cur=r.id;save(false);closeSheet();render();toast('Restored '+n+' game'+(n===1?'':'s'))}catch(e){toast('That does not look like a Stat Keep backup')}})}
+function menu(){const g=G();
+ openSheet(`<h3>Game details</h3><p class="sub">${esc(TM().name)} · ${esc(syncText())}</p>
+ <div class="fld"><span>Opponent</span><input id="gopp" value="${esc(g.opp)}" maxlength="40"></div>
+ <div class="two"><label class="fld"><span>Date</span><input id="gdate" type="date" value="${esc(g.date)}"></label><label class="fld"><span>Note (tournament, gym)</span><input id="glabel" value="${esc(g.label)}" maxlength="40"></label></div>
+ <button class="wide" data-k="team">Back to ${esc(TM().name)}</button><button class="wide dng" data-k="del">Delete this game</button>`,
+ (k,el)=>{if(k==='team'){closeSheet();teamTab='games';go('team',TM().id)}
+  else if(k==='del'){if(!el.dataset.sure){el.dataset.sure=1;el.textContent='Tap again to delete this game';return}
+   const tid=g.tid;delete S.games[g.id];dirty('g_'+g.id);closeSheet();save(false);teamTab='games';go('team',tid);toast('Game deleted')}});
  const bind=(id,f)=>$(id).addEventListener('change',e=>{f(e.target.value);save();renderBoard()});
  bind('gopp',v=>g.opp=v.trim()||'Opponent');bind('gdate',v=>g.date=v||today());bind('glabel',v=>g.label=v.trim())}
 
-function start(tid){closeSheet();newGame(tid);save(false);tab='track';boxHalf=0;render();subs(true)}
+/* home and team pages */
+const played=g=>g.ev.length>0;
+function teamGames(t){return Object.values(S.games).filter(g=>g.tid===t.id&&(played(g)||g.court.length)).sort((a,b)=>(b.date+String(b.upd)).localeCompare(a.date+String(a.upd)))}
+function record(t){let w=0,l=0;for(const g of teamGames(t)){const a=score(g,'us'),b=score(g,'opp');if(a>b)w++;else if(b>a)l++}
+ for(const r of((S.ext||{}).games||[]).filter(r=>r.team_id===t.id)){if(+r.us>+r.them)w++;else if(+r.them>+r.us)l++}return{w,l}}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const md=d=>{const m=String(d||'').match(/^(\d{4})-(\d\d)-(\d\d)/);return m?{m:MON[+m[2]-1],d:+m[3]}:{m:'',d:''}};
+function renderHome(){const st=document.documentElement.style;const c=COLORS.orange;for(const k of['board','ball','glow','on'])st.setProperty('--'+k,c[k]);
+ $('board').innerHTML=`<div class="hero"><h1>Stat Keep</h1><p>Pick a team to see its games and season, or score a new game.</p></div>`;
+ const ts=teamList();
+ $('view').innerHTML=`<section class="sec">${ts.map(t=>{const r=record(t),gs=teamGames(t),last=gs.find(played),cc=(COLORS[t.color]||COLORS.orange).ball;
+  const lt=last?`${score(last,'us')>score(last,'opp')?'Won':score(last,'us')<score(last,'opp')?'Lost':'Tied'} ${score(last,'us')}–${score(last,'opp')} vs ${last.opp}`:'No games yet';
+  return`<button class="tc" data-tm="${t.id}" style="--c:${cc}"><i></i><span><b>${esc(t.name)}</b><span class="note">${esc(lt)} · ${t.players.length} players</span></span><span class="n">${r.w}–${r.l}<small>record</small></span></button>`}).join('')}
+  <button class="wide" data-t="new">+ Add a team</button>
+  <p class="note">${esc(syncText())}</p>
+  <div class="two"><button class="wide" data-nav="exp">Copy backup</button><button class="wide" data-nav="imp">Restore backup</button></div></section>`}
+function teamChips(){return`<div class="sec" style="padding-bottom:0"><div class="chips">${[['games','Games'],['season','Season'],['roster','Roster']].map(([k,l])=>`<button data-tt="${k}" class="${teamTab===k?'on':''}">${l}</button>`).join('')}</div></div>`}
+function renderTeam(){const t=S.teams[teamView];const r=record(t);
+ $('board').innerHTML=`<div class="btop"><button class="menu" data-b="home">‹ Teams</button></div>
+ <div class="teams" style="grid-template-columns:minmax(0,1fr) auto"><div class="hero"><h1>${esc(t.name)}</h1><p>${t.players.length} players</p></div><div class="tm r"><span class="rec">${r.w}–${r.l}</span><span class="meta">season record</span></div></div>`;
+ if(teamTab==='roster'){renderRoster();return}
+ const top=teamChips()+`<div class="sec" style="padding-top:4px"><button class="wide pri" data-nav="newgame" style="margin:0">Score a new game</button></div>`;
+ if(teamTab==='season'){$('view').innerHTML=teamChips()+`<section class="sec">${seasonHtml()}</section>`;return}
+ const gs=teamGames(t);const ext=((S.ext||{}).games||[]).filter(x=>x.team_id===t.id);
+ const row=g=>{const a=score(g,'us'),b=score(g,'opp'),d=md(g.date);const res=!played(g)?'':a>b?'<span class="wl w">W</span>':a<b?'<span class="wl">L</span>':'<span class="wl">T</span>';
+  return`<button class="gr" data-g="${g.id}"><span class="dt">${d.m}<b>${d.d}</b></span><span><b>vs ${esc(g.opp)}</b><br><span class="note">${esc(g.label||'')}${g.label?' · ':''}${played(g)?(n=>n+(n===1?' play':' plays'))(g.ev.filter(e=>!['in','out'].includes(e.type)).length):'Not started'}</span></span><span class="r">${res}${a}–${b}</span></button>`};
+ const xrow=x=>{const d=md(x.date);const a=+x.us,b=+x.them;return`<div class="gr"><span class="dt">${d.m}<b>${d.d}</b></span><span><b>vs ${esc(x.opponent)}</b><br><span class="note">From the team app</span></span><span class="r">${a>b?'<span class="wl w">W</span>':a<b?'<span class="wl">L</span>':''}${a}–${b}</span></div>`};
+ $('view').innerHTML=top+`<section class="sec"><div class="sh"><h2>Games</h2><small>tap to open</small></div>
+  ${gs.length||ext.length?gs.map(row).join('')+ext.sort((a,b)=>String(b.date).localeCompare(a.date)).map(xrow).join(''):'<p class="empty">No games yet. Tap Score a new game when tip-off is close.</p>'}</section>`}
+
+function newGameSheet(tid){openSheet(`<h3>New game</h3><p class="sub">${esc(S.teams[tid].name)}</p>
+ <div class="fld"><span>Opponent</span><input id="nopp" placeholder="Who are you playing?" maxlength="40"></div>
+ <div class="fld"><span>Note (optional)</span><input id="nlabel" placeholder="Tournament, gym" maxlength="40"></div>
+ <button class="wide pri" data-k="go">Start and pick the starting five</button>`,k=>{if(k!=='go')return;const o=$('nopp').value.trim(),l=$('nlabel').value.trim();start(tid);G().opp=o||'Opponent';G().label=l;save();render()});setTimeout(()=>$('nopp')&&$('nopp').focus(),60)}
+function start(tid){closeSheet();for(const g of Object.values(S.games))if(!g.ev.length&&!g.court.length)delete S.games[g.id];newGame(tid);save(false);tab='track';boxHalf=0;go('game');subs(true)}
 function copyBox(){const g=G();const st=stats(g);const L=[`${TM().name} ${score(g,'us')}, ${g.opp} ${score(g,'opp')} (${g.date}${g.label?', '+g.label:''})`,''];
  for(const p of roster()){const s=st.by[p.id];if(!s)continue;L.push(`${tag(p)} ${pname(p)}: ${s.pts} pts, ${s.fgm}-${s.fga} FG, ${s.tpm}-${s.tpa} 3PT, ${s.ftm}-${s.fta} FT, ${s.or+s.dr} reb, ${s.ast} ast, ${s.stl} stl, ${s.blk} blk, ${s.to} to, ${s.pf} pf`)}
  const u=st.us;L.push('',`Team: ${u.pts} pts, FG ${pct(u.fgm,u.fga)}, 3PT ${pct(u.tpm,u.tpa)}, FT ${pct(u.ftm,u.fta)}, ${u.or+u.dr} reb, ${u.to} to`);

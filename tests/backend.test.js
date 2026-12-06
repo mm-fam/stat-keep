@@ -36,7 +36,7 @@ function load(props) {
   return { call, sheets };
 }
 const PASS = 'test-pass';
-const team = { id: 't1', name: 'Team A', sport: 'basketball', tpg: 3, bonus: 7, upd: 10,
+const team = { id: 't1', name: 'Team A', color: 'green', sport: 'basketball', tpg: 3, bonus: 7, upd: 10,
   players: [{ id: 'p1', num: '4', first: 'Ann', last: 'One' }, { id: 'p2', num: '', first: 'Bea', last: 'Two' }] };
 const game = { id: 'g1', tid: 't1', opp: 'Rivals', date: '2026-12-06', label: '', upd: 20, half: 1, court: [], ev: [{ id: 'e1', team: 'us', type: 'fg2m', pid: 'p1', h: 1 }] };
 
@@ -55,6 +55,7 @@ test('teams and games round trip', () => {
   const st = b.call({ action: 'state', pass: PASS }).state;
   assert.strictEqual(st.teams.length, 1);
   assert.strictEqual(st.teams[0].players.length, 2);
+  assert.strictEqual(st.teams[0].color, 'green');
   assert.strictEqual(JSON.parse(st.games[0].json).ev.length, 1);
   assert.strictEqual(st.extLines.length, 0);
   // saving again replaces, never duplicates

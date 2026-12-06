@@ -19,10 +19,10 @@
  *                 other than "app" are imported lines and count toward season stats.
  */
 
-const API_VERSION = 1;
+const API_VERSION = 2; // 2 = team color
 const TABS = { teams: 'Teams', players: 'Players', games: 'Games', lines: 'Player Games' };
 const HEAD = {
-  teams: ['team_id', 'name', 'sport', 'timeouts', 'bonus', 'updated'],
+  teams: ['team_id', 'name', 'sport', 'timeouts', 'bonus', 'updated', 'color'],
   players: ['player_id', 'team_id', 'num', 'first', 'last'],
   games: ['game_id', 'team_id', 'date', 'opponent', 'note', 'us', 'them', 'updated', 'source', 'json'],
   lines: ['game_id', 'team_id', 'date', 'opponent', 'player_id', 'num', 'name', 'pts', 'fgm', 'fga', 'tpm', 'tpa',
@@ -85,7 +85,7 @@ function state() {
   const players = rows('players');
   const teams = rows('teams').map((t) => ({
     id: String(t.team_id), name: String(t.name), sport: String(t.sport || 'basketball'),
-    tpg: t.timeouts === '' ? 3 : +t.timeouts, bonus: t.bonus === '' ? 7 : +t.bonus, upd: +t.updated || 1,
+    tpg: t.timeouts === '' ? 3 : +t.timeouts, bonus: t.bonus === '' ? 7 : +t.bonus, upd: +t.updated || 1, color: String(t.color || ''),
     players: players.filter((p) => String(p.team_id) === String(t.team_id))
       .map((p) => ({ id: String(p.player_id), num: String(p.num), first: String(p.first), last: String(p.last) })),
   }));
@@ -113,7 +113,7 @@ function saveTeam(t) {
   const old = rows('teams').find((r) => String(r.team_id) === id);
   if (old && (+old.updated || 0) > (+t.upd || 0)) return; // a newer copy is already here
   rewrite('teams', (r) => String(r.team_id) !== id,
-    [{ team_id: id, name: t.name, sport: t.sport || 'basketball', timeouts: t.tpg, bonus: t.bonus, updated: t.upd || Date.now() }]);
+    [{ team_id: id, name: t.name, sport: t.sport || 'basketball', timeouts: t.tpg, bonus: t.bonus, updated: t.upd || Date.now(), color: t.color || '' }]);
   rewrite('players', (r) => String(r.team_id) !== id,
     t.players.map((p) => ({ player_id: p.id, team_id: id, num: p.num, first: p.first, last: p.last })));
 }

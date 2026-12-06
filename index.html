@@ -188,7 +188,7 @@ try{const n=JSON.parse(localStorage.getItem('sk_nav')||'{}');if(n.view)view=n.vi
 const TM=()=>(view!=='game'&&S.teams[teamView])||(S.games[S.cur]&&S.teams[S.games[S.cur].tid])||teamList()[0];
 function go(v,tid){view=v;if(tid)teamView=tid;scrollTo(0,0);try{localStorage.setItem('sk_nav',JSON.stringify({view,teamView,teamTab}))}catch(e){}render()}
 let rosterTid=null;const RT=()=>S.teams[rosterTid]||TM();
-function newGame(tid){tid=S.teams[tid]?tid:TM().id;const g={id:uid(),tid,opp:'Opponent',date:today(),label:'',half:1,court:[],ev:[],tpg:S.teams[tid].tpg??3,upd:Date.now()};S.games[g.id]=g;S.cur=g.id;dirty('g_'+g.id);return g}
+function newGame(tid){tid=S.teams[tid]?tid:TM().id;const g={id:uid(),tid,opp:'Opponent',date:today(),label:'',half:1,court:[],ev:[],tpg:S.teams[tid].tpg??3,toPer:S.teams[tid].toPer||'game',upd:Date.now()};S.games[g.id]=g;S.cur=g.id;dirty('g_'+g.id);return g}
 const G=()=>S.games[S.cur];
 const P=id=>{for(const t of Object.values(S.teams)){const p=t.players.find(p=>p.id===id);if(p)return p}};
 const ini=p=>p?((p.first[0]||'')+(p.last[0]||'')).toUpperCase():'?';
@@ -256,7 +256,9 @@ function stats(g,half){const by={},us=blankStat(),op=blankStat();const court=new
 const score=(g,team,h)=>g.ev.reduce((n,e)=>n+((e.team===team&&(!h||e.h===h)&&T[e.type][1])||0),0);
 const pf=(g,pid)=>g.ev.filter(e=>e.pid===pid&&e.type==='foul').length;
 const tfouls=(g,team,h=g.half)=>g.ev.filter(e=>e.team===team&&e.type==='foul'&&(h>2?e.h>=2:e.h===h)).length;/* OT carries 2nd-half team fouls */
-const tmLeft=(g,team)=>(g.tpg??3)+Math.max(0,g.half-2)-g.ev.filter(e=>e.team===team&&e.type==='tmo').length;
+const tmLeft=(g,team)=>{const u=h=>g.ev.filter(e=>e.team===team&&e.type==='tmo'&&h(e.h)).length;
+ if(g.toPer==='half')return g.half>2?1-u(h=>h===g.half):(g.tpg??2)-u(h=>h===g.half);/* per half, 1 per OT */
+ return(g.tpg??3)+Math.max(0,g.half-2)-u(()=>true)};
 
 /* ui helpers */
 let tab='track',boxHalf=0,boxMode='game',tt=null;
@@ -442,7 +444,7 @@ function renderRoster(){if(view==='team')rosterTid=teamView;const T0=RT();roster
  <p class="note">One player per line, like <b>12 Jane Smith</b>. Lines with a name already on the team update the number.</p>
  <textarea id="paste" rows="7" style="width:100%;font:16px Barlow,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></textarea>
  <button class="wide pri" data-t="paste">Add these players</button></details>
- <div class="two" style="margin-top:14px"><label class="fld"><span>Timeouts per game</span><input id="tpg" type="number" min="0" max="9" inputmode="numeric" value="${T0.tpg??3}"></label>
+ <div class="two" style="margin-top:14px"><label class="fld"><span>Timeouts</span><span style="display:flex;gap:6px"><input id="tpg" type="number" min="0" max="9" inputmode="numeric" value="${T0.tpg??3}" style="width:56px"><select id="toper" style="flex:1;font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="game"${T0.toPer!=='half'?' selected':''}>per game</option><option value="half"${T0.toPer==='half'?' selected':''}>per half</option></select></span></label>
  <label class="fld"><span>Team fouls for bonus</span><input id="bonus" type="number" min="1" max="20" inputmode="numeric" value="${T0.bonus??7}"></label></div>
  <p class="note">Players removed here keep their stats in past games. The timeout number applies to new games.</p>
  ${ts.length>1?`<button class="wide dng" data-t="del">Delete this team</button>`:''}</section>`}
@@ -481,6 +483,7 @@ $('view').addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-
 $('view').addEventListener('change',e=>{const el=e.target;
  if(el.id==='tname'){RT().name=el.value.trim()||'Our team';teamChanged();renderRoster();renderBoard()}
  else if(el.id==='tpg'){RT().tpg=Math.max(0,Math.min(9,+el.value||0));teamChanged()}
+ else if(el.id==='toper'){RT().toPer=el.value==='half'?'half':'game';teamChanged()}
  else if(el.id==='bonus'){RT().bonus=Math.max(1,+el.value||7);teamChanged();renderBoard()}
  else if(el.dataset.f){const p=P(el.closest('[data-id]').dataset.id);if(!p)return;p[el.dataset.f]=el.dataset.f==='num'?el.value.replace(/\D/g,''):el.value.trim();teamChanged()}});
 $('view').addEventListener('submit',e=>{if(e.target.id!=='addp')return;e.preventDefault();const f=new FormData(e.target);

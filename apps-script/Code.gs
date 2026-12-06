@@ -20,10 +20,10 @@
  *   Schedule      upcoming games, one row each (filled by hand or by Claude). home_away: home | away.
  */
 
-const API_VERSION = 3; // 2 = team color, 3 = schedule
+const API_VERSION = 4; // 2 = team color, 3 = schedule, 4 = timeouts per half
 const TABS = { teams: 'Teams', players: 'Players', games: 'Games', lines: 'Player Games', schedule: 'Schedule' };
 const HEAD = {
-  teams: ['team_id', 'name', 'sport', 'timeouts', 'bonus', 'updated', 'color'],
+  teams: ['team_id', 'name', 'sport', 'timeouts', 'bonus', 'updated', 'color', 'timeouts_per'],
   players: ['player_id', 'team_id', 'num', 'first', 'last'],
   games: ['game_id', 'team_id', 'date', 'opponent', 'note', 'us', 'them', 'updated', 'source', 'json'],
   schedule: ['sched_id', 'team_id', 'date', 'time', 'opponent', 'home_away', 'location', 'note'],
@@ -88,6 +88,7 @@ function state() {
   const teams = rows('teams').map((t) => ({
     id: String(t.team_id), name: String(t.name), sport: String(t.sport || 'basketball'),
     tpg: t.timeouts === '' ? 3 : +t.timeouts, bonus: t.bonus === '' ? 7 : +t.bonus, upd: +t.updated || 1, color: String(t.color || ''),
+    toPer: String(t.timeouts_per || '') === 'half' ? 'half' : 'game',
     players: players.filter((p) => String(p.team_id) === String(t.team_id))
       .map((p) => ({ id: String(p.player_id), num: String(p.num), first: String(p.first), last: String(p.last) })),
   }));
@@ -124,7 +125,7 @@ function saveTeam(t) {
   const old = rows('teams').find((r) => String(r.team_id) === id);
   if (old && (+old.updated || 0) > (+t.upd || 0)) return; // a newer copy is already here
   rewrite('teams', (r) => String(r.team_id) !== id,
-    [{ team_id: id, name: t.name, sport: t.sport || 'basketball', timeouts: t.tpg, bonus: t.bonus, updated: t.upd || Date.now(), color: t.color || '' }]);
+    [{ team_id: id, name: t.name, sport: t.sport || 'basketball', timeouts: t.tpg, bonus: t.bonus, updated: t.upd || Date.now(), color: t.color || '', timeouts_per: t.toPer === 'half' ? 'half' : 'game' }]);
   rewrite('players', (r) => String(r.team_id) !== id,
     t.players.map((p) => ({ player_id: p.id, team_id: id, num: p.num, first: p.first, last: p.last })));
 }

@@ -255,8 +255,8 @@ function stats(g,half){const by={},us=blankStat(),op=blankStat();const court=new
  us.pm=score(g,'us',half)-score(g,'opp',half);op.pm=-us.pm;return{by,us,op}}
 const score=(g,team,h)=>g.ev.reduce((n,e)=>n+((e.team===team&&(!h||e.h===h)&&T[e.type][1])||0),0);
 const pf=(g,pid)=>g.ev.filter(e=>e.pid===pid&&e.type==='foul').length;
-const tfouls=(g,team)=>g.ev.filter(e=>e.team===team&&e.type==='foul'&&e.h===g.half).length;
-const tmLeft=(g,team)=>(g.tpg??3)-g.ev.filter(e=>e.team===team&&e.type==='tmo').length;
+const tfouls=(g,team,h=g.half)=>g.ev.filter(e=>e.team===team&&e.type==='foul'&&(h>2?e.h>=2:e.h===h)).length;/* OT carries 2nd-half team fouls */
+const tmLeft=(g,team)=>(g.tpg??3)+Math.max(0,g.half-2)-g.ev.filter(e=>e.team===team&&e.type==='tmo').length;
 
 /* ui helpers */
 let tab='track',boxHalf=0,boxMode='game',tt=null;
@@ -269,6 +269,7 @@ $('panel').addEventListener('click',e=>{const el=e.target.closest('[data-k]');if
 const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}};
 
 function add(e){const g=G();e.id=uid();e.g=e.g||e.id;e.h=g.half;e.at=Date.now();g.ev.push(e);save();buzz();
+ if(e.type==='foul'){const f=tfouls(g,e.team),T=TM(),b=T.bonus||7,d=T.dbl||10,who=e.team==='us'?g.opp:T.name;if(f===b)toast(who+' in the bonus (1 and 1)');else if(f===d)toast(who+' in the double bonus')}
  if(e.type==='foul'&&e.pid){const n=pf(g,e.pid);if(n>=5)toast(pname(P(e.pid))+' has '+n+' fouls (fouled out)');else if(n===4)toast(pname(P(e.pid))+' has 4 fouls')}
  render();return e}
 
@@ -351,9 +352,9 @@ function applyColors(){const c=COLORS[TM().color]||COLORS.orange;const st=docume
  for(const k of['board','ball','ball2','ballink','on','glow','teal','teal2'])st.setProperty('--'+k,c[k]);
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=c.board}
 /* render */
-function renderBoard(){const g=G();const us=score(g,'us'),op=score(g,'opp');const bon=TM().bonus||7;
+function renderBoard(){const g=G();const us=score(g,'us'),op=score(g,'opp');const bon=TM().bonus||7,dbl=TM().dbl||10;
  const side=(team,cls)=>{const f=tfouls(g,team);return`<div class="tm ${cls}"><div class="tn">${esc(team==='us'?TM().name:g.opp)}</div>
-  <div class="meta"><button class="chip" data-b="tmo-${team}" aria-label="Use a timeout">TO ${tmLeft(g,team)} left</button><span class="chip ${f>=bon?'hot':''}">Fouls ${f}</span></div></div>`};
+  <div class="meta"><button class="chip" data-b="tmo-${team}" aria-label="Use a timeout">TO ${tmLeft(g,team)} left</button><span class="chip ${f>=bon?'hot':''}">Fouls ${f}${f>=dbl?' · 2 shots':f>=bon?' · 1&amp;1':''}</span></div></div>`};
  $('board').innerHTML=`<div class="btop"><button class="menu" data-b="back">‹ Team</button><button class="half" data-b="half">${HALF(g.half)} ▾</button><button class="menu" data-b="menu">Details</button></div>
  <div class="teams">${side('us','')}<div class="mid"><span class="sc">${us}</span><span class="dash">–</span><span class="sc">${op}</span></div>${side('opp','r')}</div>`}
 $('board').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b;

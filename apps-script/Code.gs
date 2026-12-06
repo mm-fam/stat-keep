@@ -17,14 +17,16 @@
  *                 added by hand or by Claude; they count toward season stats.
  *   Player Games  one row per player per game (the box score line). Rows with source
  *                 other than "app" are imported lines and count toward season stats.
+ *   Schedule      upcoming games, one row each (filled by hand or by Claude). home_away: home | away.
  */
 
-const API_VERSION = 2; // 2 = team color
-const TABS = { teams: 'Teams', players: 'Players', games: 'Games', lines: 'Player Games' };
+const API_VERSION = 3; // 2 = team color, 3 = schedule
+const TABS = { teams: 'Teams', players: 'Players', games: 'Games', lines: 'Player Games', schedule: 'Schedule' };
 const HEAD = {
   teams: ['team_id', 'name', 'sport', 'timeouts', 'bonus', 'updated', 'color'],
   players: ['player_id', 'team_id', 'num', 'first', 'last'],
   games: ['game_id', 'team_id', 'date', 'opponent', 'note', 'us', 'them', 'updated', 'source', 'json'],
+  schedule: ['sched_id', 'team_id', 'date', 'time', 'opponent', 'home_away', 'location', 'note'],
   lines: ['game_id', 'team_id', 'date', 'opponent', 'player_id', 'num', 'name', 'pts', 'fgm', 'fga', 'tpm', 'tpa',
     'ftm', 'fta', 'oreb', 'dreb', 'ast', 'stl', 'blk', 'to', 'pf', 'pm', 'source'],
 };
@@ -97,6 +99,10 @@ function state() {
     teams: teams,
     games: app.map((r) => ({ id: String(r.game_id), json: String(r.json || '') })),
     extGames: ext.map(plain),
+    schedule: rows('schedule').filter((r) => r.sched_id !== '' && r.team_id !== '').map((r) => ({
+      id: String(r.sched_id), team_id: String(r.team_id), date: dateStr(r.date), time: timeStr(r.time), opponent: String(r.opponent),
+      away: /^a/i.test(String(r.home_away)), location: String(r.location || ''), note: String(r.note || ''),
+    })),
     extLines: rows('lines').filter((r) => String(r.source || 'app') !== 'app').map((r) => {
       const o = {}; HEAD.lines.forEach((k) => { o[k] = k === 'date' ? dateStr(r[k]) : r[k]; }); return o;
     }),
@@ -105,6 +111,11 @@ function state() {
 function dateStr(d) {
   if (Object.prototype.toString.call(d) === '[object Date]') return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   return String(d || '');
+}
+
+function timeStr(t) {
+  if (Object.prototype.toString.call(t) === '[object Date]') return Utilities.formatDate(t, Session.getScriptTimeZone(), 'h:mm a');
+  return String(t || '');
 }
 
 function saveTeam(t) {

@@ -77,7 +77,11 @@ test('imported rows come back as extra season data and survive deletes', () => {
   b.call({ action: 'saveGame', pass: PASS, game, score: [2, 0], lines: [] });
   b.sheets['Games'].appendRow(['x1', 't1', '2026-11-01', 'Old Foe', '', 40, 30, 1, 'teamapp', '']);
   b.sheets['Player Games'].appendRow(['x1', 't1', '2026-11-01', 'Old Foe', '', '4', 'Ann One', 12, 5, 9, 0, 1, 2, 2, 1, 3, 2, 1, 0, 1, 2, '', 'teamapp']);
+  b.call({ action: 'state', pass: PASS });
+  b.sheets['Schedule'].appendRow(['s1', 't1', '2026-12-12', '6:30 PM', 'Foes', 'away', 'Their gym', '']);
   let st = b.call({ action: 'state', pass: PASS }).state;
+  assert.strictEqual(st.schedule.length, 1);
+  assert.strictEqual(st.schedule[0].away, true);
   assert.strictEqual(st.extGames.length, 1);
   assert.strictEqual(st.extLines[0].pts, 12);
   b.call({ action: 'deleteGame', pass: PASS, id: 'g1' });

@@ -200,7 +200,7 @@ const roster=(t=TM())=>t.players.slice().sort((a,b)=>(a.num===''?999:+a.num)-(b.
 const API=()=>(window.SK_CONFIG&&window.SK_CONFIG.API_URL)||'';
 let pass='';try{pass=localStorage.getItem('sk_pass')||''}catch(e){}
 const dirtySet=new Set((()=>{try{return JSON.parse(localStorage.getItem('sk_dirty')||'[]')}catch(e){return[]}})());
-let flushT=null,syncing=false,lastSync=0,syncErr='';
+let flushT=null,syncing=false,lastSync=0,syncErr='',needUpdate=false;
 const keepDirty=()=>{try{localStorage.setItem('sk_dirty',JSON.stringify([...dirtySet]))}catch(e){}};
 function dirty(k){dirtySet.add(k);keepDirty();clearTimeout(flushT);flushT=setTimeout(sync,3000)}
 function save(gameChanged=true){if(gameChanged){G().upd=Date.now();dirty('g_'+S.cur)}
@@ -208,7 +208,7 @@ function save(gameChanged=true){if(gameChanged){G().upd=Date.now();dirty('g_'+S.
 function teamChanged(t=RT()){t.upd=Date.now();dirty('t_'+t.id);save(false)}
 function syncText(){if(!API())return'Saved on this phone';if(!pass)return'Saved on this phone. Enter the passcode to sync.';
  const w=dirtySet.size;if(w)return'Saved on this phone. '+w+' change'+(w>1?'s':'')+' waiting for signal.';
- if(syncErr)return'Saved on this phone. '+syncErr;return lastSync?'Synced '+new Date(lastSync).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Saved on this phone'}
+ if(syncErr)return'Saved on this phone. '+syncErr;if(needUpdate)return'Synced, but the Sheet script is an old version: deploy a New version to see schedules.';return lastSync?'Synced '+new Date(lastSync).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Saved on this phone'}
 async function api(action,body){const r=await fetch(API(),{method:'POST',body:JSON.stringify(Object.assign({action,pass},body||{}))});const j=await r.json();if(!j.ok)throw new Error(j.error||'error');return j}
 function gameLines(g){const st=stats(g);return Object.entries(st.by).filter(([id])=>id!=='_').map(([id,x])=>{const p=P(id)||{};
  return{player_id:id,num:p.num||'',name:pname(P(id)),pts:x.pts,fgm:x.fgm,fga:x.fga,tpm:x.tpm,tpa:x.tpa,ftm:x.ftm,fta:x.fta,oreb:x.or,dreb:x.dr,ast:x.ast,stl:x.stl,blk:x.blk,to:x.to,pf:x.pf,pm:x.pm}})}
@@ -222,7 +222,7 @@ async function sync(){if(!API()||!pass||syncing)return;syncing=true;let changed=
   if(st.teams.length)for(const t of Object.values(S.teams))if(!t.upd&&!t.players.length&&!Object.values(S.games).some(g=>g.tid===t.id&&g.ev.length)){delete S.teams[t.id];for(const g of Object.values(S.games))if(g.tid===t.id)g.tid=st.teams[0].id;changed=true}
   for(const r of st.games){let g;try{g=JSON.parse(r.json||'null')}catch(e){g=null}if(!g||!Array.isArray(g.ev))continue;const lg=S.games[g.id];
    if((!lg||(g.upd||0)>(lg.upd||0))&&!dirtySet.has('g_'+g.id)){S.games[g.id]=g;changed=true}}
-  S.ext={games:st.extGames||[],lines:st.extLines||[]};S.sched=st.schedule||[];
+  S.ext={games:st.extGames||[],lines:st.extLines||[]};S.sched=st.schedule||[];needUpdate=!('schedule' in st);
   if(!S.games[S.cur]||(!G().ev.length&&!G().court.length)){const r=Object.values(S.games).filter(g=>g.ev.length).sort((a,b)=>b.upd-a.upd)[0];if(r&&r.id!==S.cur){if(!G()||!G().ev.length)delete S.games[S.cur];S.cur=r.id}}
   save(false);lastSync=Date.now();syncErr='';render()}
  catch(e){const m=String(e.message||e);if(m==='wrong_passcode'){pass='';try{localStorage.removeItem('sk_pass')}catch(x){}syncErr='';unlock('That passcode didn’t work.')}

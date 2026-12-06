@@ -30,9 +30,20 @@ This repo is public, so it never contains players' names, the Sheet URL, or the 
 
 Open the link in Safari **while you have signal**, enter the passcode, then **Share → Add to Home Screen**. After that it opens and keeps stats in gyms with no service, and syncs when you're back online.
 
-## Updating the backend later
+## Automatic backend deploys
 
-Paste the new `Code.gs` over the old one, then **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy**. The URL stays the same.
+Every push to `main` runs the **Checks** workflow: backend tests, then (when `apps-script/Code.gs`, `tests/` or the workflow changed) it publishes `Code.gs` as a new version of the existing deployment, so the `/exec` URL never changes, and checks the live version.
+
+One-time setup (the owner, ~10 minutes; same as Poppy):
+1. https://script.google.com/home/usersettings → **Google Apps Script API** on (already on if Poppy deploys work).
+2. Apps Script editor for this Sheet → Project Settings → copy the **Script ID**.
+3. On a computer with Node: `npx @google/clasp@2.4.2 login`, approve in the browser, then copy the contents of `~/.clasprc.json`. If you did this for Poppy, the same file works.
+4. This repo → Settings → Secrets and variables → Actions → New repository secret: `CLASPRC_JSON` (step 3) and `SCRIPT_ID` (step 2).
+5. Actions → Checks → Run workflow; it should end green with the live version.
+
+Until the secrets exist, the deploy step is skipped with a warning (no failure email). `CLASPRC_JSON` can manage the owner's Apps Script projects: keep it only in GitHub secrets, never in the repo.
+
+**Manual fallback:** paste `Code.gs` into Extensions → Apps Script → Save, then **Deploy → Manage deployments → pencil → Version: New version → Deploy**. Never "New deployment" (it changes the URL).
 
 ## Tests
 

@@ -475,10 +475,10 @@ function menu(){const g=G();const list=Object.values(S.games).sort((a,b)=>(b.dat
  (k,el)=>{if(k==='exp'){const txt=JSON.stringify(S);navigator.clipboard.writeText(txt).then(()=>toast('Backup copied. Paste it in a note or email.'),()=>openSheet('<h3>Backup</h3><p class="sub">Copy all of this text</p><textarea style="width:100%;height:50vh">'+esc(txt)+'</textarea>',()=>{}));return}
   if(k==='imp'){openSheet('<h3>Restore backup</h3><p class="sub">Paste a backup. Teams and games in it are added; nothing here is deleted.</p><textarea id="impt" style="width:100%;height:40vh;font-size:16px"></textarea><button class="wide pri" data-k="go">Restore</button>',k2=>{if(k2!=='go')return;
    try{const o=JSON.parse($('impt').value);const teams=o.teams||(o.team?{x:{...o.team,id:o.team.id||uid()}}:{});let n=0;
-    for(const t of Object.values(teams)){if(t&&t.id&&Array.isArray(t.players)){S.teams[t.id]=t;t.upd=t.upd||1}}
-    for(const g of Object.values(o.games||{})){if(g&&g.id&&Array.isArray(g.ev)){if(!g.tid||!S.teams[g.tid])g.tid=Object.values(teams)[0]?.id||TM().id;S.games[g.id]=g;n++}}
+    for(const t of Object.values(teams)){if(t&&t.id&&Array.isArray(t.players)){S.teams[t.id]=t;t.upd=t.upd||1;dirty('t_'+t.id)}}
+    for(const g of Object.values(o.games||{})){if(g&&g.id&&Array.isArray(g.ev)){if(!g.tid||!S.teams[g.tid])g.tid=Object.values(teams)[0]?.id||TM().id;S.games[g.id]=g;dirty('g_'+g.id);n++}}
     for(const t of Object.values(S.teams))if(!t.players.length&&t.name==='My team'&&!Object.values(S.games).some(g=>g.tid===t.id)&&Object.keys(S.teams).length>1)delete S.teams[t.id];
-    const r=Object.values(S.games).sort((a,b)=>b.upd-a.upd)[0];if(r)S.cur=r.id;save(false);closeSheet();render();toast('Restored '+n+' game'+(n===1?'':'s'))}catch(e){toast('That does not look like a Stat Keep backup')}});return}
+    for(const g of Object.values(S.games))if(!g.ev.length&&!g.court.length&&Object.keys(S.games).length>1)delete S.games[g.id];const r=Object.values(S.games).sort((a,b)=>b.upd-a.upd)[0];if(r)S.cur=r.id;save(false);closeSheet();render();toast('Restored '+n+' game'+(n===1?'':'s'))}catch(e){toast('That does not look like a Stat Keep backup')}});return}
   if(k==='new'){const ts=teamList();if(ts.length===1){start(ts[0].id);return}
    openSheet(`<h3>New game for which team?</h3><p class="sub">Pick the roster</p>${ts.map(t=>`<button class="wide" data-k="${t.id}">${esc(t.name)}</button>`).join('')}`,start)}
   else if(k==='open'){S.cur=el.dataset.v;save(false);closeSheet();boxHalf=0;render()}

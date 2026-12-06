@@ -223,7 +223,7 @@ async function sync(){if(!API()||!pass||syncing)return;syncing=true;let changed=
   for(const r of st.games){let g;try{g=JSON.parse(r.json||'null')}catch(e){g=null}if(!g||!Array.isArray(g.ev))continue;const lg=S.games[g.id];
    if((!lg||(g.upd||0)>(lg.upd||0))&&!dirtySet.has('g_'+g.id)){S.games[g.id]=g;changed=true}}
   S.ext={games:st.extGames||[],lines:st.extLines||[]};S.sched=st.schedule||[];needUpdate=!('schedule' in st);
-  if(!S.games[S.cur]||(!G().ev.length&&!G().court.length)){const r=Object.values(S.games).filter(g=>g.ev.length).sort((a,b)=>b.upd-a.upd)[0];if(r&&r.id!==S.cur){if(!G()||!G().ev.length)delete S.games[S.cur];S.cur=r.id}}
+  if(!S.games[S.cur]||(view!=='game'&&!G().ev.length&&!G().court.length)){const r=Object.values(S.games).filter(g=>g.ev.length).sort((a,b)=>b.upd-a.upd)[0];if(r&&r.id!==S.cur){if(!G()||!G().ev.length)delete S.games[S.cur];S.cur=r.id}}
   save(false);lastSync=Date.now();syncErr='';render()}
  catch(e){const m=String(e.message||e);if(m==='wrong_passcode'){pass='';try{localStorage.removeItem('sk_pass')}catch(x){}syncErr='';unlock('That passcode didn’t work.')}
   else syncErr=/fetch|network|load failed/i.test(m)||!navigator.onLine?'No signal, will sync later.':'Sync problem: '+m}
